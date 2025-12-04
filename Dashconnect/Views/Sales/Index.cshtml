@@ -1,0 +1,324 @@
+﻿@{
+    ViewData["Title"] = "Sales Dashboard";
+
+    var monthlySales = ViewBag.MonthlySales as IEnumerable<dynamic> ?? new List<dynamic>();
+    var monthlyLabels = string.Join(",", monthlySales.Select(m => $"'{m.Label}'"));
+    var monthlyValues = string.Join(",", monthlySales.Select(m => m.TotalAmount));
+
+    var productSales = ViewBag.ProductSales as IEnumerable<dynamic> ?? new List<dynamic>();
+    var productLabels = string.Join(",", productSales.Select(p => $"'{p.Label}'"));
+    var productValues = string.Join(",", productSales.Select(p => p.TotalAmount));
+
+    var allCategories = ViewBag.Categories as List<string> ?? new List<string>();
+    var selectedCats = ViewBag.SelectedCategories as List<string> ?? new List<string>();
+}
+
+<h1 class="page-title">Sales Dashboard</h1>
+
+
+<form method="get" class="filter-container">
+
+    <h2 class="filter-title">Filter Sales</h2>
+
+    <div class="filter-row">
+        <div class="filter-group">
+            <label>Start Date</label>
+            <input type="date" name="startDate" value="@ViewBag.StartDate" />
+        </div>
+
+        <div class="filter-group">
+            <label>End Date</label>
+            <input type="date" name="endDate" value="@ViewBag.EndDate" />
+        </div>
+    </div>
+
+    <div class="filter-block">
+        <label>Categories</label>
+        <div class="checkbox-grid">
+            @foreach (var cat in allCategories)
+            {
+                <label class="checkbox-item">
+                    <input type="checkbox" name="categories" value="@cat" @(selectedCats.Contains(cat) ? "checked" : "") />
+                    <span>@cat</span>
+                </label>
+            }
+        </div>
+    </div>
+
+    <div class="button-row">
+        <button type="submit" class="btn-primary">Apply Filters</button>
+        <button type="submit" formaction="/Sales/ExportExcel" class="btn-secondary">Download Excel</button>
+    </div>
+</form>
+
+
+<div class="charts-wrapper">
+    <div class="chart-card">
+        <canvas id="barChart"></canvas>
+    </div>
+
+    <div class="chart-card">
+        <canvas id="pieChart"></canvas>
+    </div>
+</div>
+
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+<script>
+    function generateColors(count){
+        const colors=[];
+        for(let i=0;i<count;i++){
+            const r=Math.floor(Math.random()*200+30);
+            const g=Math.floor(Math.random()*200+30);
+            const b=Math.floor(Math.random()*200+30);
+            colors.push(`rgba(${r},${g},${b},0.7)`);
+        }
+        return colors;
+    }
+        function generatePastelColors(count){
+        const pastelColors = [
+           'rgba(255,99,132,0.6)',     
+            'rgba(54,162,235,0.6)',    
+            'rgba(255,206,86,0.6)',    
+            'rgba(75,192,192,0.6)',    
+            'rgba(153,102,255,0.6)',   
+            'rgba(255,159,64,0.6)',
+            'rgba(255,105,180,0.6)',   
+            'rgba(99,191,211,0.6)',    
+            'rgba(124,252,0,0.6)',     
+            'rgba(255,215,0,0.6)'
+        ];
+        const colors = [];
+        for(let i = 0; i < count; i++){
+            colors.push(pastelColors[i % pastelColors.length]);
+        }
+        return colors;
+    }
+
+
+       
+
+
+    new Chart(document.getElementById('barChart'), {
+        type: 'bar',
+        data: {
+            labels: [@Html.Raw(monthlyLabels)],
+            datasets: [{
+                label: 'Total Sales ($)',
+                data: [@monthlyValues],
+                backgroundColor: 'rgba(54,162,235,0.5)',
+                borderColor: 'rgba(54,162,235,1)',
+                borderWidth: 1,
+                barPercentage: 0.5,
+                categoryPercentage: 0.6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: true, position: 'top' },
+                title: { display: true, text: 'Monthly Sales' },
+                datalabels: {
+                    anchor: 'end',
+                    align: 'top',
+                    color: '#000',
+                    font: { weight: 'bold' },
+                    formatter: value => '$' + value.toLocaleString()
+                },
+                tooltip: { enabled: true }
+            },
+            scales: {
+                x: { ticks: { maxRotation: 45, minRotation: 30 }, title: { display: true, text: 'Month' } },
+                y: { beginAtZero: true, title: { display: true, text: 'Total Sales ($)' } }
+            }
+        },
+        plugins: [ChartDataLabels]
+    });
+
+       const pieCount = @productValues.Split(',').Length;
+    new Chart(document.getElementById('pieChart'), {
+        type: 'pie',
+        data: {
+            labels: [@Html.Raw(productLabels)],
+            datasets: [{
+                data: [@productValues],
+                backgroundColor: generatePastelColors(pieCount),
+                borderColor: '#fff',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: true, position: 'bottom' },
+                title: { display: true, text: 'Sales by Product' },
+                datalabels: {
+                    color: '#000',
+                    font: { weight: 'bold' },
+                    formatter: (value, ctx) => {
+                        const total = ctx.chart.data.datasets[0].data.reduce((a,b)=>a+b,0);
+                        return ((value/total)*100).toFixed(1)+'%';
+                    }
+                }
+            }
+        },
+        plugins: [ChartDataLabels]
+    });
+</script>
+
+
+
+<style>
+body {
+    font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f3f6fb;
+    color: #2c3e50;
+    margin: 0;
+    padding: 0;
+}
+
+.page-title {
+    text-align: center;
+    margin: 35px 0 25px;
+    font-size: 2rem;
+    font-weight: 700;
+    color: #283e5c;
+}
+
+
+.filter-container {
+    background: #ffffff;
+    padding: 25px 35px;
+    margin: 0 auto 35px auto;
+    max-width: 950px;
+    border-radius: 14px;
+    box-shadow: 0 5px 18px rgba(0,0,0,0.06);
+    border: 1px solid #e8e8e8;
+}
+
+.filter-title {
+    font-size: 1.35rem;
+    font-weight: 700;
+    margin-bottom: 18px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #f1f1f1;
+    color: #3b6fc2;
+}
+
+.filter-row {
+    display: flex;
+    gap: 25px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.filter-group label {
+    font-weight: 600;
+    margin-bottom: 6px;
+    display: block;
+}
+
+.filter-group input[type="date"] {
+    padding: 10px 12px;
+    border: 1px solid #cfd7e3;
+    border-radius: 8px;
+    font-size: 14px;
+    width: 180px;
+    outline: none;
+    transition: .2s;
+}
+
+.filter-group input[type="date"]:focus {
+    border-color: #4A90E2;
+    box-shadow: 0 0 8px rgba(74,144,226,.35);
+}
+
+
+.checkbox-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px 15px;
+}
+
+.checkbox-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    transition: 0.15s;
+    cursor: pointer;
+}
+
+.checkbox-item:hover {
+    background: #f2f6ff;
+}
+
+
+.button-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 10px;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, #4A90E2, #1677e6);
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 8px;
+    border: none;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.btn-primary:hover {
+    transform: translateY(-2px);
+    background: linear-gradient(135deg, #357abd, #0a5dcc);
+}
+
+.btn-secondary {
+    background: #f2f2f2;
+    color: #333;
+    border: 1px solid #ccc;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn-secondary:hover {
+    background: #e4e4e4;
+    transform: translateY(-2px);
+}
+
+
+.charts-wrapper {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 25px;
+    justify-content: center;
+    margin: 0 auto;
+    max-width: 1300px;
+}
+
+.chart-card {
+    background: white;
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 5px 18px rgba(0,0,0,0.06);
+    border: 1px solid #eaeaea;
+    flex: 1;
+    min-width: 350px;
+    height: 430px;
+}
+
+.chart-card canvas {
+    height: 100% !important;
+    width: 100% !important;
+}
+</style>
